@@ -1,0 +1,84 @@
+# Intelligent Road Pothole Mapping Device Configuration
+
+device:
+  mode: "simulate"  # "hardware" on Raspberry Pi 4, "simulate" on laptop
+  log_level: "INFO"
+  data_dir: "data"
+  images_dir: "data/images"
+  db_path: "data/potholes.db"
+
+sensors:
+  camera:
+    width: 640
+    height: 480
+    fps: 15
+    buffer_size: 45  # ~3 seconds at 15 fps
+    # Camera mounting & intrinsics for look-ahead distance estimation
+    mount_height_m: 1.15
+    pitch_deg: 18.0  # downward tilt from horizontal
+    vfov_deg: 48.8   # Pi Camera Module v2 vertical FOV
+    hfov_deg: 62.2
+
+  imu:
+    i2c_bus: 1
+    i2c_address: 0x68
+    sample_rate_hz: 150
+    buffer_size: 1500  # 10 seconds at 150 Hz
+    accel_range_g: 4
+    gyro_range_dps: 500
+    calibration_samples: 300  # ~2 seconds at 150 Hz
+
+  gps:
+    port: "/dev/serial0"
+    baudrate: 9600
+    sample_rate_hz: 1
+    buffer_size: 120  # 2 minutes at 1 Hz
+    min_satellites: 4
+    max_hdop: 3.0
+
+vibration:
+  highpass_cutoff_hz: 1.5
+  highpass_order: 2
+  window_size_samples: 30   # 0.2s at 150 Hz
+  window_step_samples: 15   # 0.1s step
+  min_speed_mps: 1.5        # ignore vibration below ~5.4 km/h
+  # Adaptive threshold: base + speed_gain * speed_mps
+  base_peak_threshold_mps2: 3.5
+  speed_gain_mps2_per_mps: 0.25
+  crest_factor_threshold: 2.8
+  cooldown_sec: 0.6
+  use_rf_classifier: false
+  rf_model_path: "models/vibration_rf.joblib"
+
+vision:
+  model_path: "models/pothole_yolov8n_ncnn_model"
+  pt_model_path: "models/pothole_yolov8n.pt"
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  target_class_id: 0  # pothole (D40)
+  min_box_area_px: 400
+
+fusion:
+  # Expected impact time: t_image + distance / speed
+  time_tolerance_sec: 0.45
+  min_speed_mps: 1.5
+  vision_weight: 0.55
+  vibration_weight: 0.45
+  confirmed_threshold: 0.50
+
+localization:
+  dedup_radius_m: 5.0
+  segment_length_m: 100.0
+
+severity:
+  # Combined score = impact_weight * norm_impact + area_weight * norm_area
+  impact_weight: 0.6
+  area_weight: 0.4
+  impact_ref_mps2: 15.0
+  area_ref_ratio: 0.08  # bbox area / frame area
+  medium_threshold: 0.35
+  high_threshold: 0.70
+
+dashboard:
+  host: "0.0.0.0"
+  port: 5000

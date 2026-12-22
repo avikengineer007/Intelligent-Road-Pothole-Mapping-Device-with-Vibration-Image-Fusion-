@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Road Pothole Mapping Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+    header { background: #1e293b; color: #f8fafc; padding: 10px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    header h1 { font-size: 1.1rem; margin: 0; }
+    select { padding: 4px 8px; border-radius: 4px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+    #map { flex: 1; }
+    .popup-img { max-width: 220px; border-radius: 4px; margin-top: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Pothole Mapping Dashboard</h1>
+    <label>Severity:
+      <select id="severityFilter">
+        <option value="">All</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+    </label>
+    <label>Type:
+      <select id="typeFilter">
+        <option value="">All</option>
+        <option value="confirmed">Confirmed</option>
+        <option value="vision_only">Vision Only</option>
+        <option value="vibration_only">Vibration Only</option>
+      </select>
+    </label>
+    <span id="summary">Loading...</span>
+  </header>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map("map").setView([12.9716, 77.5946], 15);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const layerGroup = L.layerGroup().addTo(map);
+    const colors = { low: "#22c55e", medium: "#f59e0b", high: "#ef4444" };
+
+    async function loadData() {
+      const sev = document.getElementById("severityFilter").value;
+      const typ = document.getElementById("typeFilter").value;
+      const params = new URLSearchParams();
+      if (sev) params.set("severity", sev);
+      if (typ) params.set("type", typ);
+
+      const res = await fetch("/api/potholes?" + params.toString());
+      const data = await res.json();
+      layerGroup.clearLayers();
+
+      const pts = data.potholes || [];
+      pts.forEach(p => {
+        const marker = L.circleMarker([p.latitude, p.longitude], {
+          radius: 8,
+          color: colors[p.severity] || "#3b82f6",
+          fillOpacity: 0.85
+        });
+        let html = `<b>Severity:</b> ${p.severity}<br><b>Type:</b> ${p.type}<br><b>Confidence:</b> ${p.confidence.toFixed(2)}<br><b>Speed:</b> ${p.speed.toFixed(1)} m/s`;
+        if (p.image_path) {
+          html += `<img class="popup-img" src="/images/${p.image_path.split(/[\\/]/).pop()}" alt="pothole" />`;
+        }
+        marker.bindPopup(html).addTo(layerGroup);
+      });
+
+      const segs = data.segments || [];
+      const avgScore = segs.length ? (segs.reduce((a, b) => a + b.score, 0) / segs.length).toFixed(1) : "100.0";
+      document.getElementById("summary").textContent = `Detections: ${pts.length} | Avg Segment Score: ${avgScore}/100`;
+      if (pts.length > 0) {
+        map.setView([pts[0].latitude, pts[0].longitude], 16);
+      }
+    }
+
+    document.getElementById("severityFilter").addEventListener("change", loadData);
+    document.getElementById("typeFilter").addEventListener("change", loadData);
+    loadData();
+  </script>
+</body>
+</html>

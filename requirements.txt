@@ -1,0 +1,17 @@
+numpy>=1.24.0
+scipy>=1.10.0
+pyyaml>=6.0
+flask>=3.0.0
+scikit-learn>=1.3.0
+joblib>=1.3.0
+opencv-python-headless>=4.8.0
+pynmea2>=1.19.0
+pyserial>=3.5
+pytest>=7.4.0
+
+# Training & export (laptop / workstation)
+ultralytics>=8.1.0
+
+# Raspberry Pi 4 hardware only (install on Pi OS Bookworm)
+# picamera2
+# smbus2
